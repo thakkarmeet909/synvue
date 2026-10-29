@@ -6,7 +6,7 @@
     "fps": 30,
     "mirror_preview": true,
     "queue_maxsize": 2,
-    "test_video": null
+    "test_video": "assets/test_video.mp4"
   },
   "eye_alert": {
     "closure_threshold_sec": 2.0,

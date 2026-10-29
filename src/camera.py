@@ -42,6 +42,7 @@ class CameraFrame:
     raw: np.ndarray           # BGR, unmodified — for inference
     display: np.ndarray       # RGB copy — safe to draw on
     frame_index: int = 0
+    is_mirrored: bool = False
 
 
 @dataclass
@@ -71,6 +72,7 @@ class CameraService:
     _status_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _frame_index: int = field(default=0, init=False, repr=False)
     _last_error: str = field(default="", init=False, repr=False)
+    _is_video_file: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self._queue = queue.Queue(maxsize=self.queue_maxsize)
@@ -134,21 +136,30 @@ class CameraService:
             self._status = s
 
     def _open_capture(self) -> bool:
-        # Try the real device first
-        sources_to_try: list[int | str] = []
+        sources_to_try: list[int | str | Path] = []
         if self.device_index >= 0:
             sources_to_try.append(self.device_index)
         if self.test_video:
             sources_to_try.append(self.test_video)
 
         for src in sources_to_try:
-            cap = cv2.VideoCapture(src, cv2.CAP_DSHOW if isinstance(src, int) else cv2.CAP_ANY)
+            is_file = isinstance(src, (str, Path))
+            if is_file and not Path(src).exists():
+                log.warning("Test video path does not exist: %s", src)
+                continue
+
+            cap = cv2.VideoCapture(
+                str(src) if is_file else src,
+                cv2.CAP_ANY if is_file else (cv2.CAP_DSHOW if isinstance(src, int) else cv2.CAP_ANY),
+            )
             if cap.isOpened():
-                cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
-                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-                cap.set(cv2.CAP_PROP_FPS, self.target_fps)
+                if not is_file:
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+                    cap.set(cv2.CAP_PROP_FPS, self.target_fps)
                 self._cap = cap
-                log.info("Camera opened: source=%s", src)
+                self._is_video_file = is_file
+                log.info("Camera opened: source=%s (is_video_file=%s)", src, is_file)
                 return True
             cap.release()
             log.warning("Failed to open source: %s", src)
@@ -176,31 +187,40 @@ class CameraService:
 
             if not self._cap or not self._cap.isOpened():
                 self._attempt_reconnect()
-                time.sleep(0.5)
+                time.sleep(0.2)
                 continue
 
             ret, bgr = self._cap.read()
+            if not ret or bgr is None:
+                if self._is_video_file and self._cap and self._cap.isOpened():
+                    # Seamless looping for test-video fallback
+                    self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, bgr = self._cap.read()
+
             if not ret or bgr is None:
                 consecutive_failures += 1
                 log.warning("Frame read failed (%d)", consecutive_failures)
                 if consecutive_failures >= 10:
                     self._set_status(CameraStatus.DISCONNECTED)
                     self._attempt_reconnect()
-                time.sleep(0.1)
+                time.sleep(0.05)
                 continue
 
             consecutive_failures = 0
             self._frame_index += 1
 
-            if self.mirror:
-                bgr = cv2.flip(bgr, 1)
-
+            # Keep raw frame unmodified for inference
+            raw_frame = bgr.copy()
+            # Prepare display frame (RGB, optionally mirrored for user intuition)
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            display_frame = cv2.flip(rgb, 1) if self.mirror else rgb.copy()
+
             frame = CameraFrame(
                 timestamp=time.monotonic(),
-                raw=bgr.copy(),
-                display=rgb,
+                raw=raw_frame,
+                display=display_frame,
                 frame_index=self._frame_index,
+                is_mirrored=self.mirror,
             )
 
             # Discard stale frame if consumer is slow
@@ -220,10 +240,43 @@ class CameraService:
         log.info("Capture loop exited")
 
     def _attempt_reconnect(self) -> None:
+        if self._stop_event.is_set():
+            return
         log.info("Attempting camera reconnect …")
         self._release()
-        time.sleep(1.0)
+        for _ in range(10):
+            if self._stop_event.is_set():
+                return
+            time.sleep(0.1)
         if self._open_capture():
             self._set_status(CameraStatus.RUNNING)
         else:
             self._set_status(CameraStatus.ERROR)
+
+
+def generate_test_video(path: str | Path, duration_sec: float = 2.0, fps: int = 30) -> Path:
+    """Generate a lightweight synthetic test video for offline / test fallback."""
+    import math
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    out = cv2.VideoWriter(str(target), fourcc, fps, (640, 480))
+    total_frames = int(duration_sec * fps)
+    for i in range(total_frames):
+        img = np.zeros((480, 640, 3), dtype=np.uint8)
+        img[:] = (35, 35, 35)
+        cx = int(320 + 150 * math.sin(2 * math.pi * i / total_frames))
+        cy = 240
+        cv2.circle(img, (cx, cy), 30, (0, 180, 80), -1)
+        cv2.putText(
+            img,
+            f"TEST VIDEO FRAME {i:03d}",
+            (40, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.0,
+            (240, 240, 240),
+            2,
+        )
+        out.write(img)
+    out.release()
+    return target
