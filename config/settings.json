@@ -1,0 +1,35 @@
+{
+  "camera": {
+    "device_index": 0,
+    "width": 640,
+    "height": 480,
+    "fps": 30,
+    "mirror_preview": true,
+    "queue_maxsize": 2,
+    "test_video": null
+  },
+  "eye_alert": {
+    "closure_threshold_sec": 2.0,
+    "ear_threshold": 0.22,
+    "ear_uncertain_low": 0.18,
+    "ear_uncertain_high": 0.25,
+    "calibration_frames": 60,
+    "tracking_loss_timeout_sec": 1.5,
+    "hysteresis_open_sec": 0.1
+  },
+  "alarm": {
+    "volume": 0.85,
+    "sound_file": "assets/alarm.wav",
+    "loop": true,
+    "visual_fallback": true
+  },
+  "ui": {
+    "window_width": 1280,
+    "window_height": 800,
+    "theme": "ivory"
+  },
+  "models": {
+    "hand_landmarker": "models/hand_landmarker.task",
+    "face_landmarker": "models/face_landmarker.task"
+  }
+}

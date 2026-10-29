@@ -1,0 +1,29 @@
+# SYNVUE .gitignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.log
+install_log.txt
+
+# MediaPipe model files (large binaries)
+models/*.task
+
+# Data (raw camera recordings)
+data/raw/
+data/processed/
+data/annotations/
+data/splits/
+
+# Reports (generated)
+reports/
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
