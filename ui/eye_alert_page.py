@@ -347,11 +347,13 @@ class EyeAlertPage(QWidget):
             self._cam_view.update_frame(display, fps=fps, latency_ms=latency_ms)
             return
 
-        # FaceLandmarker expects RGB; raw frame is BGR, display is already RGB
-        face_result = self._face_detector.detect(frame.display)  # frame.display is RGB
+        # FaceLandmarker expects RGB; convert unmodified raw BGR frame to RGB for inference
+        import cv2
+        raw_rgb = cv2.cvtColor(frame.raw, cv2.COLOR_BGR2RGB)
+        face_result = self._face_detector.detect(raw_rgb)
 
         # Draw overlays on display copy only
-        draw_face_landmarks(display, face_result)
+        draw_face_landmarks(display, face_result, mirrored=frame.is_mirrored)
 
         # Calibration
         if self._calibrating:

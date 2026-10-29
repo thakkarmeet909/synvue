@@ -120,14 +120,20 @@ LEFT_EYE_INDICES = [362, 385, 387, 263, 373, 380]
 RIGHT_EYE_INDICES = [33, 160, 158, 133, 153, 144]
 
 
+# Eyebrow contours
+LEFT_EYEBROW_INDICES = [70, 63, 105, 66, 107]
+RIGHT_EYEBROW_INDICES = [336, 296, 334, 293, 300]
+
+
 def draw_face_landmarks(
     display_rgb: np.ndarray,
     result: FaceResult,
     eye_color: tuple[int, int, int] = (80, 200, 255),
-    face_color: tuple[int, int, int] = (180, 180, 180),
-    dot_radius: int = 1,
+    face_color: tuple[int, int, int] = (160, 180, 170),
+    dot_radius: int = 2,
+    mirrored: bool = False,
 ) -> np.ndarray:
-    """Draw eye landmarks on a display (RGB) frame."""
+    """Draw eye and facial landmarks on a display (RGB) frame."""
     if not result.detected:
         return display_rgb
 
@@ -136,22 +142,26 @@ def draw_face_landmarks(
     h, w = display_rgb.shape[:2]
     lm = result.landmarks
 
-    # Draw sparse subset: eye contours prominently
-    for idx in LEFT_EYE_INDICES + RIGHT_EYE_INDICES:
-        if idx < len(lm):
-            x = int(lm[idx][0] * w)
-            y = int(lm[idx][1] * h)
-            cv2.circle(display_rgb, (x, y), 3, eye_color, -1)
+    def _pt(idx: int) -> tuple[int, int]:
+        px = lm[idx][0]
+        if mirrored:
+            px = 1.0 - px
+        return (int(px * w), int(lm[idx][1] * h))
 
-    # Connect eye loops
+    # Draw eyebrows subtly
+    for brow in (LEFT_EYEBROW_INDICES, RIGHT_EYEBROW_INDICES):
+        pts_brow = [_pt(i) for i in brow if i < len(lm)]
+        for i in range(len(pts_brow) - 1):
+            cv2.line(display_rgb, pts_brow[i], pts_brow[i + 1], face_color, 1)
+
+    # Draw prominent eye contours
     for group, color in [
         (LEFT_EYE_INDICES, eye_color),
         (RIGHT_EYE_INDICES, eye_color),
     ]:
-        pts_px = []
-        for idx in group:
-            if idx < len(lm):
-                pts_px.append((int(lm[idx][0] * w), int(lm[idx][1] * h)))
+        pts_px = [_pt(idx) for idx in group if idx < len(lm)]
+        for pt in pts_px:
+            cv2.circle(display_rgb, pt, dot_radius, color, -1)
         if len(pts_px) == len(group):
             for i in range(len(pts_px)):
                 cv2.line(display_rgb, pts_px[i], pts_px[(i + 1) % len(pts_px)], color, 1)

@@ -119,6 +119,7 @@ def draw_hand_landmarks(
     color: tuple[int, int, int] = (0, 200, 100),
     dot_radius: int = 4,
     line_thickness: int = 2,
+    mirrored: bool = False,
 ) -> np.ndarray:
     """Draw landmarks on a display (RGB) frame.  Returns the same array (modified in place)."""
     if not result.detected:
@@ -138,11 +139,31 @@ def draw_hand_landmarks(
         (5, 9), (9, 13), (13, 17),                 # palm
     ]
 
-    for hand_lm in result.landmarks:
-        pts = [(int(x * w), int(y * h)) for x, y, _ in hand_lm]
+    for idx, hand_lm in enumerate(result.landmarks):
+        pts = [
+            (int((1.0 - x if mirrored else x) * w), int(y * h))
+            for x, y, _ in hand_lm
+        ]
         for a, b in CONNECTIONS:
             cv2.line(display_rgb, pts[a], pts[b], color, line_thickness)
         for pt in pts:
             cv2.circle(display_rgb, pt, dot_radius, color, -1)
+
+        # Draw handedness label near wrist
+        if idx < len(result.handedness):
+            label = result.handedness[idx]
+            wrist_pt = pts[0]
+            tx = max(8, min(wrist_pt[0] - 20, w - 80))
+            ty = max(20, min(wrist_pt[1] + 25, h - 10))
+            cv2.putText(
+                display_rgb,
+                label,
+                (tx, ty),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                color,
+                1,
+                cv2.LINE_AA,
+            )
 
     return display_rgb
