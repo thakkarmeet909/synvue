@@ -17,11 +17,11 @@ class TestEarFormula:
         assert ear > 0.0
 
     def test_closed_eye(self):
-        # All landmarks on a horizontal line → height = 0
+        # All landmarks on a horizontal line → vertical height = 0
         p1 = (0, 0); p4 = (1, 0)
-        for p in [(0.25, 0), (0.25, 0), (0.75, 0), (0.75, 0)]:
-            pass
-        ear = _ear((0,0), (0.25,0), (0.25,0), (1,0), (0.75,0), (0.75,0))
+        p2 = (0.25, 0); p6 = (0.25, 0)
+        p3 = (0.75, 0); p5 = (0.75, 0)
+        ear = _ear(p1, p2, p3, p4, p5, p6)
         assert ear == pytest.approx(0.0, abs=1e-6)
 
     def test_zero_width_returns_zero(self):
@@ -129,3 +129,64 @@ class TestCalibration:
         est.reset_calibration()
         assert not est.calibrated
         assert est.calibration_count == 0
+
+    def test_calibration_with_detected_faces(self):
+        from src.face_landmarks import FaceResult
+        est = EyeStateEstimator()
+        # Build 478 landmarks where eyes are open
+        lm = [(0.5, 0.5, 0.0)] * 478
+        # Set up right eye landmarks: [33, 160, 158, 133, 153, 144]
+        lm[33] = (0.3, 0.5, 0.0); lm[133] = (0.4, 0.5, 0.0)
+        lm[160] = (0.33, 0.48, 0.0); lm[144] = (0.33, 0.52, 0.0)
+        lm[158] = (0.37, 0.48, 0.0); lm[153] = (0.37, 0.52, 0.0)
+        # Left eye landmarks: [362, 385, 387, 263, 373, 380]
+        lm[362] = (0.6, 0.5, 0.0); lm[263] = (0.7, 0.5, 0.0)
+        lm[385] = (0.63, 0.48, 0.0); lm[380] = (0.63, 0.52, 0.0)
+        lm[387] = (0.67, 0.48, 0.0); lm[373] = (0.67, 0.52, 0.0)
+
+        face_open = FaceResult(detected=True, landmarks=lm)
+        for _ in range(15):
+            est.collect_open_sample(face_open)
+
+        assert est.calibration_count == 15
+        new_th = est.finalize_calibration(sigma=2.0)
+        assert new_th is not None
+        assert 0.05 <= new_th <= 0.40
+        assert est.calibrated is True
+
+
+class TestEstimateWithFaceResult:
+    def test_full_open_face(self):
+        from src.face_landmarks import FaceResult
+        est = EyeStateEstimator(ear_threshold=0.20, uncertain_high=0.25)
+        lm = [(0.5, 0.5, 0.0)] * 478
+        # Open eyes (height 0.04, width 0.10 -> EAR ~ 0.4)
+        lm[33] = (0.3, 0.5, 0.0); lm[133] = (0.4, 0.5, 0.0)
+        lm[160] = (0.33, 0.48, 0.0); lm[144] = (0.33, 0.52, 0.0)
+        lm[158] = (0.37, 0.48, 0.0); lm[153] = (0.37, 0.52, 0.0)
+        lm[362] = (0.6, 0.5, 0.0); lm[263] = (0.7, 0.5, 0.0)
+        lm[385] = (0.63, 0.48, 0.0); lm[380] = (0.63, 0.52, 0.0)
+        lm[387] = (0.67, 0.48, 0.0); lm[373] = (0.67, 0.52, 0.0)
+
+        res = est.estimate(FaceResult(detected=True, landmarks=lm))
+        assert res.valid is True
+        assert res.combined == EyeState.OPEN
+        assert res.mean_ear is not None and res.mean_ear > 0.30
+
+    def test_closed_eyes_detected_both(self):
+        from src.face_landmarks import FaceResult
+        est = EyeStateEstimator(ear_threshold=0.20, uncertain_high=0.25)
+        lm = [(0.5, 0.5, 0.0)] * 478
+        # Closed eyes (height ~ 0.005, width 0.10 -> EAR ~ 0.05)
+        lm[33] = (0.3, 0.5, 0.0); lm[133] = (0.4, 0.5, 0.0)
+        lm[160] = (0.33, 0.502, 0.0); lm[144] = (0.33, 0.502, 0.0)
+        lm[158] = (0.37, 0.502, 0.0); lm[153] = (0.37, 0.502, 0.0)
+        lm[362] = (0.6, 0.5, 0.0); lm[263] = (0.7, 0.5, 0.0)
+        lm[385] = (0.63, 0.502, 0.0); lm[380] = (0.63, 0.502, 0.0)
+        lm[387] = (0.67, 0.502, 0.0); lm[373] = (0.67, 0.502, 0.0)
+
+        res = est.estimate(FaceResult(detected=True, landmarks=lm))
+        assert res.valid is True
+        assert res.combined == EyeState.CLOSED
+        assert res.left.state == EyeState.CLOSED
+        assert res.right.state == EyeState.CLOSED
