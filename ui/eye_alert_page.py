@@ -18,7 +18,7 @@ from PySide6.QtCore import QTimer, Qt, Slot
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QVBoxLayout, QWidget, QProgressBar,
-    QGroupBox,
+    QGroupBox, QComboBox,
 )
 
 from src.camera import CameraService, CameraFrame
@@ -74,14 +74,19 @@ class AlarmBanner(QFrame):
         self.setStyleSheet(
             f"background:{RED_ALARM}; border-radius:6px; padding:6px;"
         )
-        lbl = QLabel("⚠  ALARM — Prolonged Eye Closure Detected")
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color:#FFFFFF; font-size:14px; font-weight:700;")
-        QVBoxLayout(self).addWidget(lbl)
+        self._lbl = QLabel("⚠  ALARM — Prolonged Eye Closure Detected")
+        self._lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl.setStyleSheet("color:#FFFFFF; font-size:14px; font-weight:700;")
+        QVBoxLayout(self).addWidget(self._lbl)
         self.setVisible(False)
 
-    def set_alarm(self, active: bool) -> None:
+    def set_alarm(self, active: bool, visual_fallback: bool = False) -> None:
         self.setVisible(active)
+        if active:
+            if visual_fallback:
+                self._lbl.setText("⚠  ALARM — Prolonged Eye Closure (Visual Alert - Audio Unavailable)")
+            else:
+                self._lbl.setText("⚠  ALARM — Prolonged Eye Closure Detected")
 
 
 class EyeAlertPage(QWidget):
@@ -199,6 +204,21 @@ class EyeAlertPage(QWidget):
         v.addLayout(btn_row)
         v.addWidget(self._btn_test)
 
+        # Experimental threshold selector (1.0 s, 1.5 s, 2.0 s)
+        thresh_row = QHBoxLayout()
+        thresh_lbl = QLabel("Threshold:")
+        thresh_lbl.setStyleSheet(f"color:{SEC_TEXT}; font-size:12px; font-weight:600;")
+        self._thresh_combo = QComboBox()
+        self._thresh_combo.addItems(["1.0 s", "1.5 s", "2.0 s"])
+        cur_t = float(self._tracker.threshold_sec)
+        idx = 0 if cur_t <= 1.0 else (1 if cur_t <= 1.5 else 2)
+        self._thresh_combo.setCurrentIndex(idx)
+        self._thresh_combo.currentIndexChanged.connect(self._on_threshold_changed)
+        thresh_row.addWidget(thresh_lbl)
+        thresh_row.addWidget(self._thresh_combo)
+        thresh_row.addStretch()
+        v.addLayout(thresh_row)
+
         return grp
 
     def _make_status_group(self) -> QGroupBox:
@@ -295,6 +315,7 @@ class EyeAlertPage(QWidget):
         self._btn_start.setEnabled(True)
         self._btn_stop.setEnabled(False)
         self._btn_reset.setEnabled(False)
+        self._tracker.reset_alarm()
         if self._alarm_mgr:
             self._alarm_mgr.stop()
         self._banner.set_alarm(False)
@@ -306,6 +327,14 @@ class EyeAlertPage(QWidget):
             self._alarm_mgr.stop()
         self._banner.set_alarm(False)
         self._btn_reset.setEnabled(False)
+
+    @Slot(int)
+    def _on_threshold_changed(self, idx: int) -> None:
+        thresholds = [1.0, 1.5, 2.0]
+        val = thresholds[min(max(0, idx), len(thresholds) - 1)]
+        self._tracker.threshold_sec = val
+        self._row_thresh.set(f"{val:.1f} s")
+        log.info("Closure threshold changed to %.1f s", val)
 
     @Slot()
     def _on_test_sound(self) -> None:
@@ -379,8 +408,9 @@ class EyeAlertPage(QWidget):
 
         # Alarm
         if tracker_state.alarm_triggered and self._alarm_mgr:
-            self._alarm_mgr.trigger()
-            self._banner.set_alarm(True)
+            self._alarm_mgr.trigger(reason="prolonged_closure")
+            is_fallback = self._alarm_mgr.visual_fallback_active
+            self._banner.set_alarm(True, visual_fallback=is_fallback)
             self._btn_reset.setEnabled(True)
         elif not tracker_state.alarm_triggered:
             self._banner.set_alarm(False)

@@ -7,7 +7,8 @@ Done:
 - Item 5: Eye module: EAR with calibration, uncertain state, tracking loss never counted as closed
 - Item 6: Closure state machine with fake-clock unit tests
 - Item 7: Audio alarm system with QtMultimedia QSoundEffect, loop fix, and visual fallback
-In progress:
 - Item 8: Eye alert & audio alarm UI integration and reset workflow
+In progress:
+- Batch 1 completed; ready for Batch 2 (Milestone 4: Gesture dataset collection and training)
 Next: Batch 2 (Milestones 4, 5, 7, 8, 9)
 Known issues: none
