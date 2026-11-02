@@ -38,6 +38,20 @@ def _generate_alarm_wav(path: Path) -> None:
     log.info("Generated alarm WAV: %s", path)
 
 
+def _infinite_loop_val() -> int:
+    """Return integer constant for infinite loop in QSoundEffect."""
+    try:
+        from PySide6.QtMultimedia import QSoundEffect
+        if hasattr(QSoundEffect, "Loop"):
+            return int(QSoundEffect.Loop.Infinite.value)
+        if hasattr(QSoundEffect, "Infinite"):
+            val = QSoundEffect.Infinite
+            return int(val.value if hasattr(val, "value") else val)
+    except Exception:
+        pass
+    return -2
+
+
 class AlarmManager:
     """PySide6 audio alarm.  Must be initialised after QApplication exists."""
 
@@ -49,6 +63,8 @@ class AlarmManager:
         self._audio_ok = False
         self._alarm_active = False
         self._visual_fallback = False
+        self._trigger_time: Optional[float] = None
+        self._trigger_reason: str = ""
 
     def initialize(self) -> bool:
         """Set up QSoundEffect.  Call after QApplication is created."""
@@ -62,24 +78,31 @@ class AlarmManager:
         try:
             from PySide6.QtMultimedia import QSoundEffect
             from PySide6.QtCore import QUrl
+            from PySide6.QtWidgets import QApplication
+
+            if QApplication.instance() is None:
+                raise RuntimeError("QApplication must exist before AlarmManager initialization")
 
             self._sound = QSoundEffect()
             self._sound.setSource(QUrl.fromLocalFile(str(self._sound_path.resolve())))
             self._sound.setVolume(self._volume)
-            self._sound.setLoopCount(QSoundEffect.Infinite)  # loop until stopped
+            self._sound.setLoopCount(_infinite_loop_val())
+
             # Wait briefly for the source to load
             deadline = time.monotonic() + 2.0
             while self._sound.status() not in (
                 QSoundEffect.Status.Ready, QSoundEffect.Status.Error
             ) and time.monotonic() < deadline:
-                from PySide6.QtWidgets import QApplication
-                QApplication.processEvents()
-                time.sleep(0.05)
+                app_inst = QApplication.instance()
+                if app_inst is not None:
+                    app_inst.processEvents()
+                time.sleep(0.02)
 
             if self._sound.status() == QSoundEffect.Status.Error:
                 raise RuntimeError("QSoundEffect failed to load audio")
 
             self._audio_ok = True
+            self._visual_fallback = False
             log.info("AlarmManager audio ready: %s", self._sound_path)
             return True
         except Exception as exc:
@@ -92,19 +115,24 @@ class AlarmManager:
     #  Public API                                                          #
     # ------------------------------------------------------------------ #
 
-    def trigger(self) -> None:
+    def trigger(self, reason: str = "prolonged_closure") -> None:
         """Start the alarm (idempotent — safe to call every frame)."""
         if self._alarm_active:
             return
         self._alarm_active = True
+        self._trigger_time = time.monotonic()
+        self._trigger_reason = reason
         if self._audio_ok and self._sound:
+            self._sound.setLoopCount(_infinite_loop_val())
             self._sound.play()
         self._visual_fallback = not self._audio_ok
-        log.info("Alarm triggered")
+        log.info("Alarm triggered: reason='%s' (visual_fallback=%s)", reason, self._visual_fallback)
 
     def stop(self) -> None:
         """Stop and reset the alarm."""
         self._alarm_active = False
+        self._trigger_time = None
+        self._trigger_reason = ""
         if self._sound and self._sound.isPlaying():
             self._sound.stop()
         self._visual_fallback = False
@@ -115,11 +143,8 @@ class AlarmManager:
         if self._audio_ok and self._sound:
             self._sound.setLoopCount(1)
             self._sound.play()
-            # Restore loop after play
-            from PySide6.QtMultimedia import QSoundEffect
-            self._sound.setLoopCount(QSoundEffect.Infinite)
         else:
-            log.warning("Audio not available for test beep")
+            log.warning("Audio not available for test beep (visual fallback active)")
 
     def set_volume(self, volume: float) -> None:
         self._volume = max(0.0, min(1.0, volume))
@@ -127,8 +152,20 @@ class AlarmManager:
             self._sound.setVolume(self._volume)
 
     @property
+    def volume(self) -> float:
+        return self._volume
+
+    @property
     def is_active(self) -> bool:
         return self._alarm_active
+
+    @property
+    def trigger_time(self) -> Optional[float]:
+        return self._trigger_time
+
+    @property
+    def trigger_reason(self) -> str:
+        return self._trigger_reason
 
     @property
     def visual_fallback_active(self) -> bool:
