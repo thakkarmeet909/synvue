@@ -5,7 +5,8 @@ Done:
 - Item 3: PySide6 UI shell: sidebar, header, live preview, status panel (ivory #F7F5EF, forest green #245B45, no purple/neon/fake stats)
 - Item 4: Real hand and face landmark overlays
 - Item 5: Eye module: EAR with calibration, uncertain state, tracking loss never counted as closed
-In progress:
 - Item 6: Closure state machine with fake-clock unit tests
-Next: Items 7-8 in Batch 1, then Batch 2
+In progress:
+- Item 7: Audio alarm system with QtMultimedia QSoundEffect and fallback
+Next: Item 8 in Batch 1, then Batch 2
 Known issues: none
