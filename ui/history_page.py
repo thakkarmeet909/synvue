@@ -112,3 +112,4 @@ class HistoryPage(QWidget):
             QMessageBox.information(self, "Export Successful", f"Saved events to {out_path}")
         except Exception as exc:
             QMessageBox.critical(self, "Export Failed", str(exc))
+

@@ -186,3 +186,4 @@ class EvaluationPage(QWidget):
             self._test_output.setText(out_text)
         except Exception as exc:
             self._test_output.setText(f"Evaluation error: {exc}")
+

@@ -60,3 +60,4 @@ This plan is optimized for classroom presentations, viva examinations, and live 
   - *"Under Model & Evaluation, we display real benchmark results. All 9 supervised models were compared on the exact same session-stratified validation split."*
   - *"Event History preserves an auditable CSV-exportable log of every alarm, closure, and gesture event."*
   - Conclude: *"SYNVUE delivers a robust, fail-safe, non-contact CV interaction and alertness system."*
+

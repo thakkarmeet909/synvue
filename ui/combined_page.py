@@ -193,3 +193,4 @@ class CombinedPage(QWidget):
             self._banner.setStyleSheet(
                 f"background:#FDE8E8; color:{DANGER}; border:1px solid #F8B4B4; border-radius:6px; padding:8px; font-weight:700;"
             )
+

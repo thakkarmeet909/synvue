@@ -73,3 +73,4 @@ We benchmark across algorithmic families on the exact same train/val split:
 3. **Allowlist Mapping**: Only predefined operations (e.g., pause, confirm, next) can execute.
 4. **Action Cooldowns**: Cooldown period (0.5s–2.0s) prevents rapid duplicate firing.
 5. **Emergency Stop**: One-click UI killswitch immediately disengages cursor and action hooks.
+

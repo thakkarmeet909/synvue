@@ -181,3 +181,4 @@ class SettingsPage(QWidget):
 
         self._status_lbl.setText("✓ Settings saved successfully.")
         QTimer.singleShot(2500, lambda: self._status_lbl.setText(""))
+

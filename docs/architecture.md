@@ -66,3 +66,4 @@ flowchart TD
   - **Model & Evaluation**: Live benchmark metrics and test set evaluation.
   - **Event History**: Auditable tabular log of system, closure, alarm, and gesture events.
   - **Settings**: Dynamic threshold configuration and gesture-to-action remapping.
+

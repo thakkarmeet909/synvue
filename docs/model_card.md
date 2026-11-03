@@ -50,3 +50,4 @@
 - **Temporal Filter**: 0.4s stable hold window prevents spurious transient triggers.
 - **Allowlist Enforcement**: Actions execute strictly from predefined Python functions; no shell execution.
 - **Emergency Stop**: Instantly accessible from UI to disengage all actions.
+
