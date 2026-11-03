@@ -102,3 +102,4 @@ class TestGestureClassifier:
         feat = np.zeros(63, dtype=np.float32)
         result = clf.predict(feat)
         assert result.latency_ms >= 0.0
+

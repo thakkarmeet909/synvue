@@ -117,3 +117,4 @@ class TestActionEngine:
         engine.update_mapping({"open_palm": Action.NEXT.value})
         evt = engine.process("open_palm")
         assert evt.action == Action.NEXT.value
+

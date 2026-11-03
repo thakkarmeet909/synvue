@@ -273,6 +273,11 @@ class MainWindow(QMainWindow):
     def _register_pages(self) -> None:
         from ui.overview_page import OverviewPage
         from ui.eye_alert_page import EyeAlertPage
+        from ui.gesture_page import GesturePage
+        from ui.combined_page import CombinedPage
+        from ui.evaluation_page import EvaluationPage
+        from ui.history_page import HistoryPage
+        from ui.settings_page import SettingsPage
 
         overview = OverviewPage(self._camera, self._alarm)
         self._stack.addWidget(overview)
@@ -282,8 +287,28 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(eye)
         self._pages["eye_alert"] = eye
 
-        # Placeholder pages
-        for key in ("gesture", "combined", "evaluation", "history", "settings", "about"):
+        gesture = GesturePage(self._camera)
+        self._stack.addWidget(gesture)
+        self._pages["gesture"] = gesture
+
+        combined = CombinedPage(self._camera)
+        self._stack.addWidget(combined)
+        self._pages["combined"] = combined
+
+        evaluation = EvaluationPage()
+        self._stack.addWidget(evaluation)
+        self._pages["evaluation"] = evaluation
+
+        history = HistoryPage(None)
+        self._stack.addWidget(history)
+        self._pages["history"] = history
+
+        settings_page = SettingsPage()
+        self._stack.addWidget(settings_page)
+        self._pages["settings"] = settings_page
+
+        # Placeholder for about
+        for key in ("about",):
             placeholder = self._make_placeholder(key)
             self._stack.addWidget(placeholder)
             self._pages[key] = placeholder

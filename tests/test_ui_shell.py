@@ -107,4 +107,9 @@ def test_main_window_lifecycle(qtbot, mock_camera, mock_alarm):
     assert overview._btn_start.isEnabled() is True
     assert overview._btn_stop.isEnabled() is False
 
+    # Switch to all integrated pages
+    for key in ("gesture", "combined", "evaluation", "history", "settings"):
+        window._sidebar._buttons[key].click()
+        assert window._stack.currentWidget() == window._pages[key]
+
     window.close()

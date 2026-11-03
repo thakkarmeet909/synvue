@@ -47,6 +47,7 @@ class GestureClassifier:
 
         self._model = None
         self._label_encoder = None
+        self._scaler = None
         self._version = "unloaded"
         self._loaded = False
 
@@ -66,6 +67,7 @@ class GestureClassifier:
             bundle = joblib.load(self._bundle_path)
             self._model = bundle["model"]
             self._label_encoder = bundle["label_encoder"]
+            self._scaler = bundle.get("scaler", None)
             self._version = bundle.get("version", "v1")
             self._loaded = True
             log.info("Gesture model loaded from %s (v%s)", self._bundle_path, self._version)
@@ -87,6 +89,8 @@ class GestureClassifier:
         t0 = time.perf_counter()
         try:
             X = features.reshape(1, -1)
+            if self._scaler is not None:
+                X = self._scaler.transform(X)
             if hasattr(self._model, "predict_proba"):
                 probs = self._model.predict_proba(X)[0]
                 pred_idx = int(np.argmax(probs))
