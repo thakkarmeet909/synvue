@@ -30,6 +30,25 @@
   },
   "models": {
     "hand_landmarker": "models/hand_landmarker.task",
-    "face_landmarker": "models/face_landmarker.task"
+    "face_landmarker": "models/face_landmarker.task",
+    "gesture_recognizer": "models/gesture_recognizer.task",
+    "gesture_mode": "pretrained",
+    "custom_gesture_bundle": "models/gesture_model.pkl"
+  },
+  "gesture": {
+    "confidence_threshold": 0.55,
+    "smooth_window": 7,
+    "stable_duration_sec": 0.4,
+    "pinch_ratio_threshold": 0.28,
+    "cursor_enabled": false,
+    "action_mapping": {
+      "open_palm": "toggle_pause",
+      "thumbs_up": "confirm",
+      "two_fingers": "next",
+      "fist": "cancel",
+      "pointing": "cursor_mode",
+      "pinch": "click",
+      "unknown_or_no_action": "none"
+    }
   }
 }

@@ -68,6 +68,10 @@ class HistoryPage(QWidget):
         )
         root.addWidget(self._table, stretch=1)
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh()
+
     @Slot()
     def refresh(self) -> None:
         self._table.setRowCount(0)

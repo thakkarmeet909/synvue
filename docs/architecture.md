@@ -21,9 +21,10 @@ flowchart TD
     end
 
     subgraph Gesture Branch
-        HandBranch --> FeatExt[Wrist Normalization & Scale Translation]
-        FeatExt --> Clf[Supervised ML Model Bundle]
-        Clf --> TempSmooth[Temporal Smoothing & Confidence Filter]
+        Preproc -->|Mode: Pretrained default| MPGR[MediaPipe Pretrained GestureRecognizer + Geometric Pinch]
+        Preproc -->|Mode: Custom| HandBranch[HandLandmarker -> Wrist Normalization 63-D -> Sklearn Model]
+        MPGR --> TempSmooth[Temporal Smoothing & Confidence Filter]
+        HandBranch --> TempSmooth
         TempSmooth --> ActionEng[Safe Allowlisted Action Engine]
     end
 
@@ -48,13 +49,14 @@ flowchart TD
 - **Tracking-Loss Invariant**: If face tracking is lost, state transitions to `TRACKING_LOST` and never counts as eyes closed.
 - **Alarm Reset & Fallback**: Driven by non-blocking PySide6 `QSoundEffect`. If audio hardware fails, an in-app visual flashing fallback banner triggers.
 
-### C. Gesture Recognition & Action Engine (`src/gesture_features.py`, `src/gesture_model.py`, `src/action_engine.py`)
-- **Wrist Normalization**: Translates all 21 hand landmarks relative to landmark 0 (wrist), then normalizes by the maximum distance to achieve scale and distance invariance.
-- **Model Bundle**: Scikit-Learn pipeline (StandardScaler + trained classifier + LabelEncoder) saved via `joblib`.
+### C. Gesture Recognition & Action Engine (`src/gesture_recognizer.py`, `src/gesture_features.py`, `src/gesture_model.py`, `src/action_engine.py`)
+- **Dual Selectable Backends** (configured in Settings -> `models.gesture_mode`):
+  - **Pretrained Default (`src/gesture_recognizer.py`)**: Uses official Google MediaPipe Tasks `gesture_recognizer.task` (pretrained externally, not trained by us) mapping `Closed_Fist`, `Open_Palm`, `Pointing_Up`, `Thumb_Up`, and `Victory` to SYNVUE classes, plus palm-normalized thumb-index landmark distance (`detect_pinch`) for `pinch`.
+  - **Custom Classifier (`src/gesture_features.py` + `src/gesture_model.py`)**: Translates all 21 hand landmarks relative to landmark 0 (wrist), normalizes by maximum distance for scale invariance, and feeds a Scikit-Learn pipeline (`StandardScaler` + classifier + `LabelEncoder`) saved via `joblib`.
 - **Confidence Filtering**: Predictions with confidence $< 0.55$ are rejected to `unknown_or_no_action`.
 - **Temporal Smoothing**: Requires a dominant gesture to persist for $\ge 0.4$ seconds before firing.
 - **Action Allowlist**: Supports only explicit allowed actions (`toggle_pause`, `confirm`, `next`, `cancel`, `cursor_mode`, `click`). Disables arbitrary shell commands.
-- **Emergency Stop**: Global software cutoff immediately stops all cursor or keyboard interactions.
+- **Emergency Stop**: Global software cutoff immediately stops all cursor or action hooks.
 
 ### D. User Interface Shell (`ui/`)
 - Built in PySide6 with a clean, low-fatigue design identity: Ivory `#F7F5EF`, Forest Green `#245B45`, Charcoal `#252923`.

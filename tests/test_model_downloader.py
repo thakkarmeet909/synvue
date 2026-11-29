@@ -14,10 +14,13 @@ def test_ensure_models_returns_existing_files():
     paths = ensure_models()
     assert "hand_landmarker.task" in paths
     assert "face_landmarker.task" in paths
+    assert "gesture_recognizer.task" in paths
     assert paths["hand_landmarker.task"].exists()
     assert paths["face_landmarker.task"].exists()
+    assert paths["gesture_recognizer.task"].exists()
     assert paths["hand_landmarker.task"].stat().st_size > 1_000_000
     assert paths["face_landmarker.task"].stat().st_size > 1_000_000
+    assert paths["gesture_recognizer.task"].stat().st_size > 1_000_000
 
 
 def test_ensure_models_skips_download_when_present():
@@ -27,3 +30,4 @@ def test_ensure_models_skips_download_when_present():
         mock_download.assert_not_called()
         assert paths["hand_landmarker.task"].exists()
         assert paths["face_landmarker.task"].exists()
+        assert paths["gesture_recognizer.task"].exists()

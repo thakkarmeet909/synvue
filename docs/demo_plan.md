@@ -35,7 +35,7 @@ This plan is optimized for classroom presentations, viva examinations, and live 
 ### Minute 0:45 – 1:30: Gesture Control & Safety Pipeline
 - **Action**: Navigate to **Gesture Control** page.
 - **Talking Points**:
-  - *"The gesture branch extracts 21 hand landmarks, translates them relative to the wrist, and normalizes for hand-to-camera scale."*
+  - *"By default, the gesture branch uses Google MediaPipe's pretrained `GestureRecognizer` (mapped to our classes plus geometric thumb-index pinch detection), and Settings also supports switching to our custom Scikit-Learn classifier once trained."*
   - *"To prevent accidental clicks or erratic behavior, all predictions pass through confidence thresholding (0.55), a 0.4s temporal smoothing buffer, and strict allowlisted actions."*
 - **Live Demo**:
   - Show `open_palm` $\rightarrow$ Action `toggle_pause` registered.

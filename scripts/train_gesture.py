@@ -34,7 +34,7 @@ MODELS_DIR = ROOT / "models"
 
 def build_models() -> dict:
     models = {
-        "LogisticRegression": LogisticRegression(C=1.0, max_iter=1000, multi_class="multinomial", solver="lbfgs"),
+        "LogisticRegression": LogisticRegression(C=1.0, max_iter=1000, solver="lbfgs"),
         "KNeighborsClassifier": KNeighborsClassifier(n_neighbors=5),
         "DecisionTreeClassifier": DecisionTreeClassifier(max_depth=10),
         "GaussianNB": GaussianNB(),

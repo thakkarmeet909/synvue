@@ -1,11 +1,26 @@
 # SYNVUE Model Card
 
 ## Model Overview
-- **Model Name**: SYNVUE Hand Gesture Classifier
-- **Model Version**: v1.0.0
-- **Model Type**: Supervised multi-class tabular classification on normalized 3D hand landmarks
-- **Framework**: Scikit-Learn (`StandardScaler` + `RandomForestClassifier` / `MLPClassifier` / `SVC`)
-- **Trained By**: `scripts/train_gesture.py` on session-stratified splits
+
+SYNVUE supports two gesture-recognition modes selectable in **Settings**:
+
+### 1. Default Mode — Pretrained MediaPipe Tasks GestureRecognizer
+- **Model Asset**: `models/gesture_recognizer.task` (Google MediaPipe Tasks Vision)
+- **Provenance**: **Pretrained externally by Google MediaPipe — NOT trained by us.**
+- **Pinch Extension**: `pinch` is computed geometrically in `src/gesture_recognizer.py` using palm-scale-normalized Euclidean distance between `THUMB_TIP` (landmark 4) and `INDEX_FINGER_TIP` (landmark 8), with a curl guard against `Closed_Fist`.
+- **Label Mapping**:
+  - `Closed_Fist` $\rightarrow$ `fist`
+  - `Open_Palm` $\rightarrow$ `open_palm`
+  - `Pointing_Up` $\rightarrow$ `pointing`
+  - `Thumb_Up` $\rightarrow$ `thumbs_up`
+  - `Victory` $\rightarrow$ `two_fingers`
+  - `None` / unmapped $\rightarrow$ `unknown_or_no_action`
+
+### 2. Optional Custom Mode — SYNVUE Scikit-Learn Classifier
+- **Model Name**: SYNVUE Custom Hand Gesture Classifier (`models/gesture_model.pkl`)
+- **Model Type**: Supervised multi-class tabular classification on 63-D normalized 3D hand landmarks
+- **Framework**: Scikit-Learn (`StandardScaler` + best validation classifier selected across 9 candidates)
+- **Trained By**: User via `scripts/collect_gestures.py` + `scripts/split_dataset.py` + `scripts/train_gesture.py` on session-stratified splits (status: Not evaluated yet until custom data is collected).
 
 ---
 

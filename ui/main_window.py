@@ -23,6 +23,9 @@ from PySide6.QtWidgets import (
 
 from src.config import settings
 from src.camera import CameraService, CameraStatus
+from src.action_engine import ActionEngine, DEFAULT_MAPPING
+from src.event_logger import EventLogger
+from src.gesture_model import GestureEngine
 
 log = logging.getLogger(__name__)
 
@@ -230,6 +233,31 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._camera = camera_service
         self._alarm = alarm_manager
+        self._event_logger = EventLogger()
+
+        gest_cfg = settings.gesture
+        self._action_engine = ActionEngine(
+            mapping=gest_cfg.get("action_mapping", DEFAULT_MAPPING),
+            cursor_enabled=bool(gest_cfg.get("cursor_enabled", False)),
+        )
+        self._gesture_engine = GestureEngine(
+            mode=settings.models.get("gesture_mode", "pretrained"),
+            pretrained_model_path=settings.abs_path(
+                settings.models.get("gesture_recognizer", "models/gesture_recognizer.task")
+            ),
+            hand_model_path=settings.abs_path(
+                settings.models.get("hand_landmarker", "models/hand_landmarker.task")
+            ),
+            custom_bundle_path=settings.abs_path(
+                settings.models.get("custom_gesture_bundle", "models/gesture_model.pkl")
+            ),
+            confidence_threshold=float(gest_cfg.get("confidence_threshold", 0.55)),
+            smooth_window=int(gest_cfg.get("smooth_window", 7)),
+            stable_duration_sec=float(gest_cfg.get("stable_duration_sec", 0.4)),
+            pinch_ratio_threshold=float(gest_cfg.get("pinch_ratio_threshold", 0.28)),
+        )
+        if not self._gesture_engine.load():
+            log.warning("Initial gesture engine load incomplete: %s", self._gesture_engine.last_error)
 
         self.setWindowTitle("SYNVUE — Real-Time CV System")
         self.resize(
@@ -278,20 +306,32 @@ class MainWindow(QMainWindow):
         from ui.evaluation_page import EvaluationPage
         from ui.history_page import HistoryPage
         from ui.settings_page import SettingsPage
+        from ui.about_page import AboutPage
 
         overview = OverviewPage(self._camera, self._alarm)
         self._stack.addWidget(overview)
         self._pages["overview"] = overview
 
-        eye = EyeAlertPage(self._camera, self._alarm)
+        eye = EyeAlertPage(self._camera, self._alarm, event_logger=self._event_logger)
         self._stack.addWidget(eye)
         self._pages["eye_alert"] = eye
 
-        gesture = GesturePage(self._camera)
+        gesture = GesturePage(
+            self._camera,
+            gesture_clf=self._gesture_engine,
+            action_engine=self._action_engine,
+            event_logger=self._event_logger,
+        )
         self._stack.addWidget(gesture)
         self._pages["gesture"] = gesture
 
-        combined = CombinedPage(self._camera)
+        combined = CombinedPage(
+            self._camera,
+            alarm_manager=self._alarm,
+            gesture_engine=self._gesture_engine,
+            action_engine=self._action_engine,
+            event_logger=self._event_logger,
+        )
         self._stack.addWidget(combined)
         self._pages["combined"] = combined
 
@@ -299,27 +339,32 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(evaluation)
         self._pages["evaluation"] = evaluation
 
-        history = HistoryPage(None)
+        history = HistoryPage(self._event_logger)
         self._stack.addWidget(history)
         self._pages["history"] = history
 
-        settings_page = SettingsPage()
+        settings_page = SettingsPage(
+            action_engine=self._action_engine,
+            gesture_engine=self._gesture_engine,
+        )
+        settings_page.settings_saved.connect(self._on_settings_saved)
         self._stack.addWidget(settings_page)
         self._pages["settings"] = settings_page
 
-        # Placeholder for about
-        for key in ("about",):
-            placeholder = self._make_placeholder(key)
-            self._stack.addWidget(placeholder)
-            self._pages[key] = placeholder
+        about = AboutPage()
+        self._stack.addWidget(about)
+        self._pages["about"] = about
 
-    def _make_placeholder(self, key: str) -> QWidget:
-        w = QWidget()
-        lbl = QLabel(f"{key.replace('_', ' ').title()}\n\n(Coming in Batch 2)")
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet(f"color: {SEC_TEXT}; font-size: 16px;")
-        QVBoxLayout(w).addWidget(lbl)
-        return w
+    @Slot(dict)
+    def _on_settings_saved(self, data: dict) -> None:
+        eye_cfg = data.get("eye_alert", {})
+        self._pages["eye_alert"].apply_settings(eye_cfg)
+        self._pages["combined"].apply_settings(eye_cfg)
+        if self._alarm and "alarm" in data:
+            self._alarm.set_volume(float(data["alarm"].get("volume", 0.85)))
+        self._pages["evaluation"].refresh()
+        self._pages["gesture"]._check_model()
+        self._event_logger.log("system", "Configuration saved & applied")
 
     def _switch_page(self, key: str) -> None:
         page = self._pages.get(key)
@@ -332,8 +377,11 @@ class MainWindow(QMainWindow):
         self._header.set_camera_status(self._camera.status)
 
     def closeEvent(self, event) -> None:
-        log.info("Main window closing — stopping camera")
+        log.info("Main window closing — stopping camera and detectors")
         self._camera.stop()
         if self._alarm:
             self._alarm.stop()
+        self._pages["eye_alert"].close_resources()
+        self._pages["combined"].close_resources()
+        self._gesture_engine.close()
         event.accept()

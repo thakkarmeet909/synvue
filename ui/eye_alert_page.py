@@ -90,12 +90,20 @@ class AlarmBanner(QFrame):
 
 
 class EyeAlertPage(QWidget):
-    def __init__(self, camera: CameraService, alarm_manager=None, parent=None):
+    def __init__(
+        self,
+        camera: CameraService,
+        alarm_manager=None,
+        event_logger=None,
+        parent=None,
+    ):
         super().__init__(parent)
         self._camera = camera
         self._alarm_mgr = alarm_manager
+        self._logger = event_logger
         self._running = False
         self._calibrating = False
+        self._last_tracker_state: Optional[ClosureState] = None
         self._fps_buf: deque = deque(maxlen=30)
         self._last_t: Optional[float] = None
 
@@ -327,6 +335,8 @@ class EyeAlertPage(QWidget):
             self._alarm_mgr.stop()
         self._banner.set_alarm(False)
         self._btn_reset.setEnabled(False)
+        if self._logger:
+            self._logger.log("alarm", "Eye alert alarm reset by user")
 
     @Slot(int)
     def _on_threshold_changed(self, idx: int) -> None:
@@ -356,6 +366,8 @@ class EyeAlertPage(QWidget):
 
     @Slot()
     def _tick(self) -> None:
+        if self.parent() is not None and not self.isVisible():
+            return
         from src.camera import CameraFrame
         frame: Optional[CameraFrame] = self._camera.read_frame()
         if frame is None:
@@ -395,8 +407,9 @@ class EyeAlertPage(QWidget):
                 self._calibrating = False
                 self._btn_calibrate.setEnabled(True)
                 if threshold is not None:
-                    self._cal_result.setText(f"Threshold set: {threshold:.3f}")
-                    self._row_thresh.set(f"{threshold:.3f}")
+                    self._cal_result.setText(f"Calibrated EAR threshold: {threshold:.3f}")
+                    if self._logger:
+                        self._logger.log("system", f"EAR calibrated to {threshold:.3f}")
                 else:
                     self._cal_result.setText("Calibration failed — using default")
 
@@ -405,6 +418,20 @@ class EyeAlertPage(QWidget):
 
         # Tracker
         tracker_state = self._tracker.update(eye_result)
+        if tracker_state.state != self._last_tracker_state:
+            if self._logger:
+                if tracker_state.state == ClosureState.TRACKING_LOST:
+                    self._logger.log("tracking", "Face tracking lost (never counted as closed)")
+                elif tracker_state.state == ClosureState.EYES_CLOSED:
+                    self._logger.log("closure", "Eye closure started")
+                elif tracker_state.state == ClosureState.ALARM_ACTIVE:
+                    self._logger.log("alarm", f"Prolonged closure alarm ({tracker_state.closure_duration_sec:.2f}s)")
+                elif (
+                    self._last_tracker_state == ClosureState.TRACKING_LOST
+                    and tracker_state.state == ClosureState.EYES_OPEN
+                ):
+                    self._logger.log("tracking", "Face tracking restored")
+            self._last_tracker_state = tracker_state.state
 
         # Alarm
         if tracker_state.alarm_triggered and self._alarm_mgr:
@@ -467,3 +494,18 @@ class EyeAlertPage(QWidget):
         ok = self._face_detector.load()
         if not ok:
             log.error("Face model not loaded — download models first")
+
+    def apply_settings(self, eye_cfg: dict) -> None:
+        """Apply updated eye_alert settings live."""
+        if "closure_threshold_sec" in eye_cfg:
+            val = float(eye_cfg["closure_threshold_sec"])
+            self._tracker.threshold_sec = val
+            self._row_thresh.set(f"{val:.1f} s")
+        if "ear_threshold" in eye_cfg:
+            self._eye_estimator.ear_threshold = float(eye_cfg["ear_threshold"])
+
+    def close_resources(self) -> None:
+        self._running = False
+        if self._face_detector is not None:
+            self._face_detector.close()
+            self._face_detector = None

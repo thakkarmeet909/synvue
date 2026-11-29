@@ -173,6 +173,8 @@ class OverviewPage(QWidget):
 
     @Slot()
     def _tick(self) -> None:
+        if self.parent() is not None and not self.isVisible():
+            return
         status = self._camera.status
         self._card_cam.set_value(status.name)
 

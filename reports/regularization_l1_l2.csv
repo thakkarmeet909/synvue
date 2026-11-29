@@ -1,0 +1,6 @@
+metric,l2_ridge,l1_lasso
+val_accuracy,0.2000,0.1200
+total_weights,441,441
+zeroed_weights,0,161
+dropped_feature_indices_l1,[]
+data_source,synthetic (placeholder until dataset collected)

@@ -29,6 +29,9 @@ class Config:
             node = node[k]
         return node
 
+    def reload(self) -> None:
+        self._data = _load()
+
     # ---- shortcuts --------------------------------------------------------
     @property
     def camera(self) -> dict:
@@ -49,6 +52,10 @@ class Config:
     @property
     def models(self) -> dict:
         return self._data["models"]
+
+    @property
+    def gesture(self) -> dict:
+        return self._data.get("gesture", {})
 
     def abs_path(self, relative: str) -> Path:
         """Return absolute path relative to project root."""

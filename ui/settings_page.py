@@ -1,4 +1,4 @@
-"""Settings page — configure Eye Alert, Gesture mappings, and Alarm parameters."""
+"""Settings page — configure Eye Alert, Gesture model/mappings, and Alarm."""
 from __future__ import annotations
 
 import json
@@ -6,11 +6,11 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QTimer, Qt, Slot
+from PySide6.QtCore import QTimer, Signal, Slot
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame,
-    QGridLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton,
-    QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout,
+    QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
+    QPushButton, QVBoxLayout, QWidget,
 )
 
 from src.action_engine import Action, ActionEngine, DEFAULT_MAPPING
@@ -24,13 +24,27 @@ SEC_TEXT   = "#6C726B"
 DARK_TEXT  = "#252923"
 PRIMARY    = "#245B45"
 ACCENT     = "#2E7D57"
+WARNING    = "#C66A36"
 
 
 class SettingsPage(QWidget):
-    def __init__(self, action_engine: Optional[ActionEngine] = None, parent=None):
+    settings_saved = Signal(dict)
+
+    _MODE_PRETRAINED_LABEL = "Pretrained (MediaPipe GestureRecognizer)"
+    _MODE_CUSTOM_LABEL     = "Custom (Trained sklearn model)"
+
+    def __init__(
+        self,
+        action_engine: Optional[ActionEngine] = None,
+        gesture_engine=None,
+        settings_path: Optional[Path] = None,
+        parent=None,
+    ):
         super().__init__(parent)
         self._engine = action_engine
-        self._settings_path = Path(__file__).resolve().parent.parent / "config" / "settings.json"
+        self._gesture_engine = gesture_engine
+        self._root_dir = Path(__file__).resolve().parent.parent
+        self._settings_path = settings_path or (self._root_dir / "config" / "settings.json")
         self._build_ui()
         self._load_values()
 
@@ -85,8 +99,8 @@ class SettingsPage(QWidget):
 
         grid.addWidget(grp_alarm, 0, 1)
 
-        # ── Group 3: Gesture Control ───────────────────────────────────────
-        grp_gest = QGroupBox("Gesture Action Mapping")
+        # ── Group 3: Gesture Recognition & Action Mapping ──────────────────
+        grp_gest = QGroupBox("Gesture Recognition & Action Mapping")
         grp_gest.setStyleSheet(
             f"QGroupBox{{background:{BG_SURFACE}; border:1px solid {BORDER}; border-radius:8px; font-weight:700; padding-top:16px; margin-top:8px;}}"
             f"QGroupBox::title{{subcontrol-origin: margin; left: 10px; padding: 0 4px; color:{DARK_TEXT};}}"
@@ -94,8 +108,24 @@ class SettingsPage(QWidget):
         l_gest = QVBoxLayout(grp_gest)
         l_gest.setContentsMargins(14, 16, 14, 14)
 
+        model_form = QFormLayout()
+        self._combo_gesture_model = QComboBox()
+        self._combo_gesture_model.addItem(self._MODE_PRETRAINED_LABEL, "pretrained")
+        self._combo_gesture_model.addItem(self._MODE_CUSTOM_LABEL, "custom")
+        self._combo_gesture_model.currentIndexChanged.connect(self._on_model_selection_changed)
+        model_form.addRow("Gesture Model:", self._combo_gesture_model)
+        l_gest.addLayout(model_form)
+
+        self._model_warn_lbl = QLabel("")
+        self._model_warn_lbl.setWordWrap(True)
+        self._model_warn_lbl.setStyleSheet(f"color:{WARNING}; font-size:11px; font-weight:600;")
+        self._model_warn_lbl.setVisible(False)
+        l_gest.addWidget(self._model_warn_lbl)
+
+        l_gest.addSpacing(4)
         self._chk_cursor = QCheckBox("Enable Cursor Control (Pointing & Pinch Click)")
         self._chk_cursor.setStyleSheet(f"font-weight:600; color:{DARK_TEXT};")
+        self._chk_cursor.clicked.connect(self._on_cursor_clicked)
         self._chk_cursor.toggled.connect(self._on_cursor_toggled)
         l_gest.addWidget(self._chk_cursor)
 
@@ -136,6 +166,26 @@ class SettingsPage(QWidget):
         root.addLayout(bot_row)
         root.addStretch()
 
+    def _selected_gesture_mode(self) -> str:
+        data = self._combo_gesture_model.currentData()
+        return str(data) if data in ("pretrained", "custom") else "pretrained"
+
+    @Slot(int)
+    def _on_model_selection_changed(self, _idx: int) -> None:
+        mode = self._selected_gesture_mode()
+        engine_bundle = getattr(self._gesture_engine, "_custom_path", None)
+        custom_bundle = Path(engine_bundle) if engine_bundle else (
+            self._root_dir / settings.models.get("custom_gesture_bundle", "models/gesture_model.pkl")
+        )
+        if mode == "custom" and not custom_bundle.exists():
+            self._model_warn_lbl.setText(
+                f"Warning: Custom bundle ({custom_bundle.name}) does not exist yet. "
+                "Collect samples with scripts/collect_gestures.py and run scripts/train_gesture.py first."
+            )
+            self._model_warn_lbl.setVisible(True)
+        else:
+            self._model_warn_lbl.setVisible(False)
+
     def _load_values(self) -> None:
         try:
             with open(self._settings_path, "r", encoding="utf-8") as f:
@@ -147,8 +197,38 @@ class SettingsPage(QWidget):
 
             alarm = data.get("alarm", {})
             self._spin_volume.setValue(float(alarm.get("volume", 0.85)))
+
+            models = data.get("models", {})
+            g_mode = models.get("gesture_mode", "pretrained")
+            idx = self._combo_gesture_model.findData(g_mode)
+            if idx >= 0:
+                self._combo_gesture_model.setCurrentIndex(idx)
+            self._on_model_selection_changed(self._combo_gesture_model.currentIndex())
+
+            gest_cfg = data.get("gesture", {})
+            self._chk_cursor.setChecked(bool(gest_cfg.get("cursor_enabled", False)))
+
+            saved_map = gest_cfg.get("action_mapping", {})
+            for gest, cb in self._combo_map.items():
+                act = saved_map.get(gest, DEFAULT_MAPPING.get(gest, Action.NONE.value))
+                if cb.findText(act) >= 0:
+                    cb.setCurrentText(act)
         except Exception as exc:
             log.warning("Could not read settings.json: %s", exc)
+
+    @Slot(bool)
+    def _on_cursor_clicked(self, checked: bool) -> None:
+        if checked:
+            reply = QMessageBox.question(
+                self,
+                "Enable Cursor Control",
+                "Cursor control allows Pointing and Pinch gestures to trigger cursor-mode actions.\n"
+                "Enable cursor control?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                self._chk_cursor.setChecked(False)
 
     @Slot(bool)
     def _on_cursor_toggled(self, checked: bool) -> None:
@@ -170,15 +250,33 @@ class SettingsPage(QWidget):
         data.setdefault("alarm", {})
         data["alarm"]["volume"] = self._spin_volume.value()
 
+        selected_mode = self._selected_gesture_mode()
+        data.setdefault("models", {})
+        data["models"]["gesture_mode"] = selected_mode
+
+        new_map = {gest: cb.currentText() for gest, cb in self._combo_map.items()}
+        data.setdefault("gesture", {})
+        data["gesture"]["cursor_enabled"] = self._chk_cursor.isChecked()
+        data["gesture"]["action_mapping"] = new_map
+
         with open(self._settings_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
 
-        # Update action engine mapping
+        settings.reload()
+
         if self._engine:
-            new_map = {gest: cb.currentText() for gest, cb in self._combo_map.items()}
             self._engine.update_mapping(new_map)
             self._engine.set_cursor_enabled(self._chk_cursor.isChecked())
 
+        if self._gesture_engine:
+            ok = self._gesture_engine.set_mode(selected_mode)
+            if not ok:
+                self._model_warn_lbl.setText(f"Warning: {self._gesture_engine.last_error}")
+                self._model_warn_lbl.setVisible(True)
+            else:
+                self._model_warn_lbl.setVisible(False)
+
+        self.settings_saved.emit(data)
         self._status_lbl.setText("✓ Settings saved successfully.")
         QTimer.singleShot(2500, lambda: self._status_lbl.setText(""))
 

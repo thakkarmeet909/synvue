@@ -4,7 +4,10 @@
 
 It concurrently performs:
 1. **Prolonged Eye-Closure Drowsiness Alerting** (safety-critical state machine with audio and visual failsafes).
-2. **Contactless Hand Gesture Recognition** (wrist-normalized 63-D feature extraction with temporal smoothing, confidence thresholding, and allowlisted actions).
+2. **Contactless Hand Gesture Recognition** — supports two switchable modes in **Settings**:
+   - **Pretrained Default**: Google MediaPipe Tasks `GestureRecognizer` (`gesture_recognizer.task`, pretrained model not trained by us) mapped to SYNVUE classes (`fist`, `open_palm`, `pointing`, `thumbs_up`, `two_fingers`) plus geometric thumb-index `pinch` detection.
+   - **Custom Classifier (Optional)**: Scikit-learn model trained on 63-D wrist-normalized landmarks via `scripts/collect_gestures.py` and `scripts/train_gesture.py`.
+   - Both backends feed identical temporal smoothing, confidence thresholding, cooldowns, cursor-control-off-by-default, and allowlisted actions.
 
 ---
 
@@ -36,11 +39,11 @@ pip install -r requirements.txt
 ```powershell
 python app.py
 ```
-*On first run, `models/hand_landmarker.task` and `models/face_landmarker.task` are downloaded automatically if not already cached.*
+*On first run, `models/hand_landmarker.task`, `models/face_landmarker.task`, and `models/gesture_recognizer.task` are downloaded automatically if not already cached.*
 
 ### 3. Run Test Suite
 ```powershell
-.venv\Scripts\pytest tests/ -v
+.venv\Scripts\python -m pytest tests/ -v
 ```
 
 ---

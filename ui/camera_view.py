@@ -38,6 +38,7 @@ class CameraView(QLabel):
         latency_ms: Optional[float] = None,
     ) -> None:
         """Display an RGB numpy frame."""
+        rgb = np.ascontiguousarray(rgb)
         h, w, ch = rgb.shape
         bytes_per_line = ch * w
         qimg = QImage(rgb.data, w, h, bytes_per_line, QImage.Format.Format_RGB888)

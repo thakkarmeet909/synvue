@@ -10,17 +10,18 @@ build/
 *.log
 install_log.txt
 
-# MediaPipe model files (large binaries)
+# MediaPipe model files (large binaries, auto-downloaded on first run)
 models/*.task
+models/*.pkl
 
 # Data (raw camera recordings)
-data/raw/
-data/processed/
-data/annotations/
-data/splits/
+data/raw/*.jsonl
+data/processed/*.json
+data/annotations/*.jsonl
+data/splits/*.jsonl
 
-# Reports (generated)
-reports/
+# Runtime exported event logs
+reports/events.csv
 
 # IDE
 .vscode/

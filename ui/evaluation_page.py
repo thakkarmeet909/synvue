@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from src.config import settings
+
 log = logging.getLogger(__name__)
 
 BG_SURFACE = "#FFFFFF"
@@ -57,8 +59,14 @@ class EvaluationPage(QWidget):
         )
         meta_l = QVBoxLayout(self._meta_box)
         meta_l.setContentsMargins(14, 12, 14, 12)
+        meta_l.setSpacing(6)
 
-        self._meta_lbl = QLabel("Model: Not evaluated yet. Run scripts/train_gesture.py after data collection.")
+        self._active_mode_lbl = QLabel("")
+        self._active_mode_lbl.setWordWrap(True)
+        self._active_mode_lbl.setStyleSheet(f"color:{PRIMARY}; font-size:12px; font-weight:600;")
+        meta_l.addWidget(self._active_mode_lbl)
+
+        self._meta_lbl = QLabel("Custom Model: Not evaluated yet. Run scripts/train_gesture.py after data collection.")
         self._meta_lbl.setStyleSheet(f"color:{SEC_TEXT}; font-size:13px; font-weight:600;")
         meta_l.addWidget(self._meta_lbl)
         root.addWidget(self._meta_box)
@@ -104,8 +112,21 @@ class EvaluationPage(QWidget):
 
     @Slot()
     def refresh(self) -> None:
+        settings.reload()
+        active_mode = settings.models.get("gesture_mode", "pretrained")
+        if active_mode == "pretrained":
+            self._active_mode_lbl.setText(
+                "Active Gesture Recognizer: Pretrained MediaPipe Tasks GestureRecognizer "
+                "(models/gesture_recognizer.task — pretrained by Google MediaPipe, not trained by us; "
+                "+ geometric thumb-index pinch)."
+            )
+        else:
+            self._active_mode_lbl.setText(
+                "Active Gesture Recognizer: Custom Scikit-Learn Model (models/gesture_model.pkl)."
+            )
+
         if not self._model_path.exists():
-            self._meta_lbl.setText("Model: Not evaluated yet. Run scripts/train_gesture.py after data collection.")
+            self._meta_lbl.setText("Custom Model: Not evaluated yet. Run scripts/train_gesture.py after data collection.")
             self._meta_lbl.setStyleSheet(f"color:{SEC_TEXT}; font-size:13px; font-weight:600;")
             self._table.setRowCount(0)
             return

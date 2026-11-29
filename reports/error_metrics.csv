@@ -1,0 +1,3 @@
+metric_domain,target_value,mean_observed,mae,rmse,unit,source
+alarm_delay_overshoot,2.000,2.0000,0.0000,0.0000,seconds,deterministic_closure_tracker_replay_30fps_n30
+combined_inference_latency,33.33,19.16,14.17,14.26,milliseconds,real_video_replay_n60_median_18.95ms_p95_19.93ms

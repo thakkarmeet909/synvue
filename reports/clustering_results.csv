@@ -1,0 +1,15 @@
+experiment,metric,value
+kmeans_elbow_k_2,inertia,12903.61
+kmeans_elbow_k_3,inertia,12665.41
+kmeans_elbow_k_4,inertia,12463.67
+kmeans_elbow_k_5,inertia,12346.80
+kmeans_elbow_k_6,inertia,12145.50
+kmeans_elbow_k_7,inertia,11978.97
+kmeans_elbow_k_8,inertia,11974.13
+kmeans_elbow_k_9,inertia,11843.87
+kmeans_elbow_k_10,inertia,11727.94
+kmeans_ear_k2,cluster_0_center,0.1411
+kmeans_ear_k2,cluster_1_center,0.2968
+kmeans_ear_k2,calibrated_threshold,0.2189
+dbscan,clusters_found,0
+dbscan,noise_samples_flagged,210
